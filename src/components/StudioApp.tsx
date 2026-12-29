@@ -1,12 +1,21 @@
 'use client';
 
 import React from 'react';
+import dynamic from 'next/dynamic';
 import { StudioProvider, useStudio } from '@/context/StudioContext';
 import LandingPage from '@/components/LandingPage';
 import Modals from '@/components/Modals';
-import StudioHeader from '@/components/StudioHeader';
-import StudioInspector from '@/components/StudioInspector';
-import StudioStage from '@/components/StudioStage';
+
+// Lazy-load heavy Studio UI only after the user loads or creates a trip
+const StudioHeader = dynamic(() => import('@/components/StudioHeader'), {
+  ssr: false,
+});
+const StudioInspector = dynamic(() => import('@/components/StudioInspector'), {
+  ssr: false,
+});
+const StudioStage = dynamic(() => import('@/components/StudioStage'), {
+  ssr: false,
+});
 
 function StudioShell() {
   const { hasData } = useStudio();

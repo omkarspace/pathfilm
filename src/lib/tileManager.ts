@@ -49,6 +49,7 @@ class TileManager {
 
     const img = new Image();
     img.crossOrigin = 'anonymous';
+    img.decoding = 'async';
     const entry: TileEntry = {
       img,
       status: 'loading',
