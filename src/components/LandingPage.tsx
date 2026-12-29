@@ -6,11 +6,12 @@ import {
   ArrowRight,
   ArrowUpRight,
   FolderOpen,
-  HelpCircle,
   MapPinPlus,
+  Menu,
   Moon,
   Sun,
   Upload,
+  X,
 } from 'lucide-react';
 import PathfilmLogo from '@/components/PathfilmLogo';
 import { Button } from '@/components/ui/button';
@@ -342,6 +343,7 @@ export default function LandingPage() {
 
   const [dragOver, setDragOver] = useState(false);
   const [isDark, setIsDark] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -406,66 +408,60 @@ export default function LandingPage() {
       ) : null}
 
       {/* Editorial Navigation Bar */}
-      <header className="sticky top-0 z-30 h-16 border-b border-border bg-background/85 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-black/[0.06] dark:border-white/[0.08] bg-background/60 backdrop-blur-md">
         <nav
           aria-label="Primary navigation"
-          className="h-full max-w-6xl mx-auto px-4 sm:px-8 flex items-center justify-between gap-4"
+          className="h-16 max-w-6xl mx-auto px-4 sm:px-8 grid grid-cols-[1fr_auto] md:grid-cols-[1fr_auto_1fr] items-center gap-4"
         >
-          <a
-            href="#top"
-            className="flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
-          >
-            <PathfilmLogo size={28} />
-          </a>
+          {/* Left: Brand Lockup */}
+          <div className="flex items-center">
+            <a
+              href="#top"
+              className="inline-flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
+            >
+              <PathfilmLogo size={30} />
+            </a>
+          </div>
 
-          <div className="hidden md:flex items-center gap-1">
+          {/* Center: Clean, Mathematically Centered Navigation */}
+          <div className="hidden md:flex items-center justify-center gap-1">
             <button
               type="button"
               onClick={() => selectSampleDataset('south_india')}
-              className="h-9 px-3 rounded-md text-[13px] font-medium text-muted-foreground hover:text-foreground hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+              className="h-8 px-3 rounded-md text-[13px] font-medium text-muted-foreground hover:text-foreground hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
             >
-              Try demo
+              Demo
             </button>
             <button
               type="button"
               onClick={() => setCustomTripModalOpen(true)}
-              className="h-9 px-3 rounded-md text-[13px] font-medium text-muted-foreground hover:text-foreground hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+              className="h-8 px-3 rounded-md text-[13px] font-medium text-muted-foreground hover:text-foreground hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
             >
-              Pick cities
+              City builder
             </button>
-            <button
-              type="button"
-              onClick={() => setHelpGuideOpen(true)}
-              className="h-9 px-3 rounded-md text-[13px] font-medium text-muted-foreground hover:text-foreground hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer inline-flex items-center gap-1.5"
+            <Link
+              href="/how-to-export-google-timeline"
+              className="h-8 px-3 rounded-md text-[13px] font-medium text-muted-foreground hover:text-foreground hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors inline-flex items-center"
             >
-              <HelpCircle className="h-3.5 w-3.5" />
-              <span>Export guide</span>
-            </button>
+              Guide
+            </Link>
+            <a
+              href="#faq"
+              className="h-8 px-3 rounded-md text-[13px] font-medium text-muted-foreground hover:text-foreground hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors inline-flex items-center"
+            >
+              FAQ
+            </a>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <label className="hidden sm:inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-[13px] font-medium text-muted-foreground hover:text-foreground hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer">
-              <input
-                type="file"
-                accept=".json,application/json"
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) loadProjectJson(f);
-                  e.target.value = '';
-                }}
-              />
-              <FolderOpen className="h-3.5 w-3.5" />
-              <span>Open project</span>
-            </label>
-
+          {/* Right: Utilities + Divider + Primary Action */}
+          <div className="flex items-center justify-end gap-1.5">
             <a
               href={GITHUB_URL}
               target="_blank"
               rel="noopener noreferrer"
               aria-label="GitHub repository"
               title="View source on GitHub"
-              className="h-9 w-9 rounded-md inline-flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="hidden sm:inline-flex h-8 w-8 rounded-md items-center justify-center text-muted-foreground hover:text-foreground hover:bg-black/[0.05] dark:hover:bg-white/[0.07] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <svg
                 viewBox="0 0 24 24"
@@ -482,21 +478,121 @@ export default function LandingPage() {
               onClick={toggleTheme}
               aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
               title={isDark ? 'Light mode' : 'Dark mode'}
-              className="h-9 w-9 rounded-md"
+              className="h-8 w-8 rounded-md"
             >
               {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </Button>
 
+            <span
+              className="hidden sm:block h-4 w-px bg-border mx-1"
+              aria-hidden="true"
+            />
+
+            <label className="hidden lg:inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium text-muted-foreground hover:text-foreground hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer">
+              <input
+                type="file"
+                accept=".json,application/json"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) loadProjectJson(f);
+                  e.target.value = '';
+                }}
+              />
+              <FolderOpen className="h-3.5 w-3.5" />
+              <span>Open</span>
+            </label>
+
             <Button
               size="sm"
               onClick={() => fileInputRef.current?.click()}
-              className="h-9 px-3.5 rounded-md text-[13px] font-medium"
+              className="h-8 px-3.5 rounded-md text-[13px] font-medium"
             >
               <span>Upload</span>
               <ArrowRight className="h-3.5 w-3.5 hidden sm:inline" />
             </Button>
+
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={mobileMenuOpen}
+              className="md:hidden h-8 w-8 rounded-md"
+            >
+              {mobileMenuOpen ? (
+                <X className="h-4 w-4" />
+              ) : (
+                <Menu className="h-4 w-4" />
+              )}
+            </Button>
           </div>
         </nav>
+
+        {/* Responsive Mobile Menu */}
+        {mobileMenuOpen ? (
+          <div className="md:hidden border-t border-border bg-background/95 backdrop-blur-md px-4 py-3 space-y-1">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                selectSampleDataset('south_india');
+              }}
+              className="w-full h-10 px-3 rounded-md text-left text-[14px] font-medium text-foreground hover:bg-black/[0.04] dark:hover:bg-white/[0.06] cursor-pointer"
+            >
+              Demo
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setCustomTripModalOpen(true);
+              }}
+              className="w-full h-10 px-3 rounded-md text-left text-[14px] font-medium text-foreground hover:bg-black/[0.04] dark:hover:bg-white/[0.06] cursor-pointer"
+            >
+              City builder
+            </button>
+            <Link
+              href="/how-to-export-google-timeline"
+              onClick={() => setMobileMenuOpen(false)}
+              className="w-full h-10 px-3 rounded-md flex items-center text-[14px] font-medium text-foreground hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
+            >
+              Guide
+            </Link>
+            <a
+              href="#faq"
+              onClick={() => setMobileMenuOpen(false)}
+              className="w-full h-10 px-3 rounded-md flex items-center text-[14px] font-medium text-foreground hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
+            >
+              FAQ
+            </a>
+            <label className="w-full h-10 px-3 rounded-md flex items-center gap-2 text-[14px] font-medium text-foreground hover:bg-black/[0.04] dark:hover:bg-white/[0.06] cursor-pointer">
+              <input
+                type="file"
+                accept=".json,application/json"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) loadProjectJson(f);
+                  e.target.value = '';
+                  setMobileMenuOpen(false);
+                }}
+              />
+              <FolderOpen className="h-4 w-4 text-muted-foreground" />
+              <span>Open saved project</span>
+            </label>
+            <a
+              href={GITHUB_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setMobileMenuOpen(false)}
+              className="w-full h-10 px-3 rounded-md flex items-center gap-2 text-[14px] font-medium text-muted-foreground hover:text-foreground hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
+            >
+              <span>GitHub</span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </a>
+          </div>
+        ) : null}
       </header>
 
       {/* Asymmetrical 12-Column Editorial Hero */}
@@ -641,8 +737,9 @@ export default function LandingPage() {
 
       {/* Minimal AEO FAQ Section (crawlable answers + FAQPage JSON-LD) */}
       <section
+        id="faq"
         aria-labelledby="faq-heading"
-        className="w-full max-w-6xl mx-auto px-4 sm:px-8 py-12 border-t border-border"
+        className="w-full max-w-6xl mx-auto px-4 sm:px-8 py-12 border-t border-border scroll-mt-16"
       >
         <script
           type="application/ld+json"
