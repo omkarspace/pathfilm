@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ChevronDown, Upload } from 'lucide-react';
+import { Check, ChevronDown, Upload } from 'lucide-react';
 import { Select } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { Slider } from '@/components/ui/slider';
@@ -81,6 +81,93 @@ function AccordionSection({
   );
 }
 
+function MoodPreviewArt({ id }: { id: FilmStyleId }) {
+  if (id === 'starlight') {
+    return (
+      <svg viewBox="0 0 180 68" className="w-full h-full block" aria-hidden="true">
+        <rect width="180" height="68" fill="#0d2629" />
+        <polygon points="0,42 36,36 74,48 112,30 156,42 180,28 180,68 0,68" fill="#091a1d" />
+        <path d="M0 16 L180 48 M38 0 L82 68 M120 0 L152 68 M0 52 L140 8" stroke="#1f4c50" strokeWidth="1.2" opacity="0.6" />
+        <path d="M8 58 Q48 4 98 30 T174 20" fill="none" stroke="#f5c451" strokeWidth="6" opacity="0.22" strokeLinecap="round" />
+        <path d="M8 58 Q48 4 98 30 T174 20" fill="none" stroke="#f5c451" strokeWidth="3.2" strokeLinecap="round" />
+        <circle cx="96" cy="29" r="6" fill="#0d2629" stroke="#ffffff" strokeWidth="2.5" />
+        <circle cx="96" cy="29" r="3.6" fill="#f5c451" />
+        <path d="M26 24 L28 19 L30 24 L35 26 L30 28 L28 33 L26 28 L21 26 Z" fill="#f5c451" opacity="0.85" />
+        <path d="M148 14 L149.4 10 L150.8 14 L154.8 15.4 L150.8 16.8 L149.4 20.8 L148 16.8 L144 15.4 Z" fill="#fde68a" opacity="0.85" />
+        <path d="M160 44 L161.2 41 L162.4 44 L165.4 45.2 L162.4 46.4 L161.2 49.4 L160 46.4 L157 45.2 Z" fill="#f5c451" opacity="0.65" />
+      </svg>
+    );
+  }
+  if (id === 'classic') {
+    return (
+      <svg viewBox="0 0 180 68" className="w-full h-full block" aria-hidden="true">
+        <rect width="180" height="68" fill="#13293d" />
+        <polygon points="0,34 40,26 78,44 128,18 168,28 180,14 180,68 0,68" fill="#1d3b3e" />
+        <polygon points="108,0 156,0 132,32 96,24" fill="#2c4a3e" opacity="0.7" />
+        <path d="M0 44 L180 12 M44 0 L102 68 M130 0 L170 68" stroke="#ffffff" strokeWidth="1" opacity="0.08" />
+        <path d="M10 60 Q58 6 106 34 T172 10" fill="none" stroke="#38bdf8" strokeWidth="6" opacity="0.22" strokeLinecap="round" />
+        <path d="M10 60 Q58 6 106 34 T172 10" fill="none" stroke="#38bdf8" strokeWidth="3.2" strokeLinecap="round" />
+        <circle cx="104" cy="33" r="6" fill="#ffffff" />
+        <circle cx="104" cy="33" r="3.6" fill="#ff5f6d" />
+      </svg>
+    );
+  }
+  if (id === 'voyager') {
+    return (
+      <svg viewBox="0 0 180 68" className="w-full h-full block" aria-hidden="true">
+        <rect width="180" height="68" fill="#e9dfcc" />
+        <polygon points="0,42 52,32 96,54 148,40 180,50 180,68 0,68" fill="#7dd3e4" />
+        <polygon points="18,0 74,0 56,28 10,20" fill="#a7cfa4" opacity="0.8" />
+        <polygon points="118,0 180,0 180,26 132,18" fill="#a7cfa4" opacity="0.65" />
+        <path d="M0 24 L180 56 M40 0 L92 68 M136 0 L110 68" stroke="#ffffff" strokeWidth="1.5" opacity="0.55" />
+        <path d="M8 62 Q46 4 98 34 T174 14" fill="none" stroke="#ffffff" strokeWidth="6" strokeLinecap="round" />
+        <path d="M8 62 Q46 4 98 34 T174 14" fill="none" stroke="#f97316" strokeWidth="3.2" strokeLinecap="round" />
+        <circle cx="96" cy="33" r="6" fill="#ffffff" />
+        <circle cx="96" cy="33" r="3.6" fill="#f97316" />
+      </svg>
+    );
+  }
+  if (id === 'midnight') {
+    return (
+      <svg viewBox="0 0 180 68" className="w-full h-full block" aria-hidden="true">
+        <rect width="180" height="68" fill="#0d1626" />
+        <polygon points="0,48 56,26 108,46 154,32 180,44 180,68 0,68" fill="#09101c" />
+        <path d="M0 20 L180 50 M30 0 L96 68 M128 0 L164 68" stroke="#334155" strokeWidth="1" opacity="0.55" />
+        <path d="M8 60 Q48 4 98 32 T174 12" fill="none" stroke="#00f5d4" strokeWidth="6.5" opacity="0.28" strokeLinecap="round" />
+        <path d="M8 60 Q48 4 98 32 T174 12" fill="none" stroke="#00f5d4" strokeWidth="3.2" strokeLinecap="round" />
+        <circle cx="96" cy="31" r="6" fill="#ffffff" />
+        <circle cx="96" cy="31" r="3.6" fill="#00bbf9" />
+      </svg>
+    );
+  }
+  if (id === 'bloom') {
+    return (
+      <svg viewBox="0 0 180 68" className="w-full h-full block" aria-hidden="true">
+        <rect width="180" height="68" fill="#f7e3e8" />
+        <polygon points="0,36 48,50 96,30 142,46 180,32 180,68 0,68" fill="#cfd8df" />
+        <path d="M0 24 L180 54 M44 0 L108 68 M132 0 L158 68" stroke="#ffffff" strokeWidth="1.4" opacity="0.55" />
+        <path d="M8 60 Q48 6 98 34 T174 14" fill="none" stroke="#ec4899" strokeWidth="5.5" opacity="0.2" strokeLinecap="round" />
+        <path d="M8 60 Q48 6 98 34 T174 14" fill="none" stroke="#db2777" strokeWidth="3.2" strokeLinecap="round" />
+        <circle cx="96" cy="33" r="6" fill="#ffffff" />
+        <circle cx="96" cy="33" r="3.6" fill="#db2777" />
+        <circle cx="28" cy="18" r="3.5" fill="#f472b6" opacity="0.6" />
+        <circle cx="152" cy="48" r="4" fill="#f472b6" opacity="0.55" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 180 68" className="w-full h-full block" aria-hidden="true">
+      <rect width="180" height="68" fill="#081318" />
+      <polygon points="0,42 46,24 94,48 144,26 180,38 180,68 0,68" fill="#0d2626" />
+      <path d="M0 28 L180 48 M36 0 L84 68 M124 0 L162 68" stroke="#34d399" strokeWidth="0.9" opacity="0.16" />
+      <path d="M8 60 Q52 4 100 32 T174 12" fill="none" stroke="#34d399" strokeWidth="6" opacity="0.22" strokeLinecap="round" />
+      <path d="M8 60 Q52 4 100 32 T174 12" fill="none" stroke="#34d399" strokeWidth="3.2" strokeLinecap="round" />
+      <circle cx="98" cy="31" r="6" fill="#ffffff" />
+      <circle cx="98" cy="31" r="3.6" fill="#34d399" />
+    </svg>
+  );
+}
+
 export default function StyleTab() {
   const {
     settings,
@@ -132,61 +219,52 @@ export default function StyleTab() {
         </div>
       </div>
 
-      {/* Mood Cards with Crisp SVG Route Preview */}
+      {/* Illustrated Mini-Map Mood Cards */}
       <div className="space-y-2">
-        <h2 className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
-          Mood
-        </h2>
+        <div className="flex items-center justify-between">
+          <h2 className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
+            Film styles
+          </h2>
+          <span className="text-[11px] font-mono text-muted-foreground">
+            All free
+          </span>
+        </div>
         <div className="grid grid-cols-2 gap-2">
           {(Object.keys(FILM_STYLES) as FilmStyleId[]).map((key) => {
             const fs = FILM_STYLES[key];
             const active = settings.filmStyle === key;
+            const isDarkCard = key === 'starlight' || key === 'midnight' || key === 'noir';
             return (
               <button
                 key={key}
                 type="button"
                 onClick={() => applyFilmStyle(key)}
                 className={cn(
-                  'p-1.5 rounded-lg border text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  'group relative rounded-xl border text-left overflow-hidden transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   active
-                    ? 'bg-card border-foreground'
-                    : 'bg-card/55 border-border hover:bg-card hover:border-foreground/25'
+                    ? 'border-foreground ring-1 ring-foreground'
+                    : 'border-border hover:border-foreground/30'
                 )}
               >
+                <div className="relative h-[58px] w-full overflow-hidden">
+                  <MoodPreviewArt id={key} />
+                  {active ? (
+                    <span className="absolute top-1.5 right-1.5 h-5 w-5 rounded-full bg-foreground text-background flex items-center justify-center shadow-sm">
+                      <Check className="h-3 w-3 stroke-[2.8]" />
+                    </span>
+                  ) : null}
+                </div>
                 <div
                   className={cn(
-                    'relative h-12 rounded-md mb-2 bg-gradient-to-br overflow-hidden border border-black/[0.06] dark:border-white/10',
-                    fs.grad
+                    'px-2.5 py-2 flex items-center justify-between gap-1',
+                    isDarkCard
+                      ? 'bg-[#0b1017] text-white'
+                      : 'bg-card text-foreground'
                   )}
                 >
-                  <svg
-                    viewBox="0 0 120 48"
-                    className="w-full h-full block"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M 10 38 C 36 34, 42 14, 72 18 C 88 20, 96 10, 110 12"
-                      fill="none"
-                      stroke={fs.accent}
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                    />
-                    <circle cx="10" cy="38" r="2.8" fill={fs.accent} />
-                    <circle
-                      cx="110"
-                      cy="12"
-                      r="3.2"
-                      fill="#ffffff"
-                      stroke={fs.accent}
-                      strokeWidth="1.8"
-                    />
-                  </svg>
-                </div>
-                <div className="px-0.5 text-[12px] font-medium text-foreground truncate">
-                  {fs.name}
-                </div>
-                <div className="px-0.5 text-[11px] text-muted-foreground truncate">
-                  {fs.sub}
+                  <span className="text-[12px] font-semibold truncate">
+                    {fs.name}
+                  </span>
                 </div>
               </button>
             );
