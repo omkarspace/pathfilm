@@ -34,25 +34,24 @@ export default function OpenGraphImage() {
               justifyContent: 'center',
             }}
           >
-            <svg width="52" height="52" viewBox="0 0 64 64" fill="none">
-              <rect x="2" y="2" width="60" height="60" rx="15" fill="#0B0D12" />
-              <rect x="2.5" y="2.5" width="59" height="59" rx="14.5" stroke="#FFFFFF" strokeOpacity="0.12" />
-              <g fill="#F8FAFC" fillOpacity="0.38">
-                <rect x="14" y="9" width="6" height="3" rx="1.5" />
-                <rect x="24" y="9" width="6" height="3" rx="1.5" />
-                <rect x="34" y="9" width="6" height="3" rx="1.5" />
-                <rect x="44" y="9" width="6" height="3" rx="1.5" />
-                <rect x="14" y="52" width="6" height="3" rx="1.5" />
-                <rect x="24" y="52" width="6" height="3" rx="1.5" />
-                <rect x="34" y="52" width="6" height="3" rx="1.5" />
-                <rect x="44" y="52" width="6" height="3" rx="1.5" />
-              </g>
-              <rect x="11" y="16" width="42" height="32" rx="4.5" stroke="#F8FAFC" strokeWidth="2.75" />
-              <path d="M 19 40 Q 28 21 45 24" stroke="#F8FAFC" strokeOpacity="0.28" strokeWidth="1.5" strokeDasharray="2.2 2.6" strokeLinecap="round" />
-              <path d="M 19 40 C 32 40 32 24 45 24" stroke="#FF5A36" strokeWidth="3.25" strokeLinecap="round" />
-              <circle cx="19" cy="40" r="2.75" fill="#0B0D12" stroke="#FB923C" strokeWidth="2.25" />
-              <circle cx="45" cy="24" r="6" fill="#FF5A36" fillOpacity="0.24" />
-              <circle cx="45" cy="24" r="3.25" fill="#FF5A36" />
+            <svg width="46" height="46" viewBox="0 0 64 64" fill="none">
+              <path
+                d="M 14 49.3 V 16 A 10 10 0 0 1 24 6 H 50 A 5 5 0 0 1 55 11 V 31 A 5 5 0 0 1 50 36 H 21 C 21 27.5 26 24.5 33.5 24.5 C 40.5 24.5 43.5 21 46 15.5"
+                fill="none"
+                stroke="#121826"
+                strokeWidth="3.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <circle
+                cx="14"
+                cy="53.5"
+                r="4.2"
+                fill="none"
+                stroke="#121826"
+                strokeWidth="3.2"
+              />
+              <circle cx="46" cy="15.5" r="4.8" fill="#F95633" />
             </svg>
           </div>
           <span
