@@ -295,17 +295,34 @@ export function buildTripsFromPoints(
     const pts = settings.rawLocation ? grp : simplifyDP(grp, 0.0025);
     const edges: TripEdge[] = [];
     let tripKm = 0;
-    let mode: TransportMode = 'car';
+    const modeKm: Record<TransportMode, number> = {
+      car: 0,
+      train: 0,
+      flight: 0,
+      bike: 0,
+    };
 
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1];
       const b = pts[i];
       const d = haversineKm(a.lat, a.lng, b.lat, b.lng);
       if (d < 0.2) continue;
-      const isFlight = /FLY/i.test(b.mode || '') || d > 420;
-      if (isFlight) mode = 'flight';
-      else if (/TRAIN/i.test(b.mode || '')) mode = 'train';
-      else if (/MOTOR/i.test(b.mode || '')) mode = 'bike';
+
+      const dtH = Math.max(0.02, Math.abs(b.ts - a.ts) / 3600000);
+      const speedKmh = d / dtH;
+      const modeHint = b.mode || a.mode || '';
+
+      // Only classify as flight when physically supported by speed (never blind distance!)
+      const isFlight =
+        (/FLY/i.test(modeHint) && d >= 150 && speedKmh >= 260) ||
+        (d >= 200 && speedKmh >= 320);
+
+      let edgeMode: TransportMode = 'car';
+      if (isFlight) edgeMode = 'flight';
+      else if (/TRAIN/i.test(modeHint)) edgeMode = 'train';
+      else if (/MOTOR|CYCLING|BIKE/i.test(modeHint)) edgeMode = 'bike';
+
+      modeKm[edgeMode] += d;
 
       edges.push({
         from: a,
@@ -321,6 +338,11 @@ export function buildTripsFromPoints(
       });
       tripKm += d;
     }
+
+    // Pick dominant travel mode by actual distance covered
+    const mode = (
+      Object.entries(modeKm) as [TransportMode, number][]
+    ).sort((x, y) => y[1] - x[1])[0][0];
 
     if (!edges.length || tripKm < settings.minTripDistKm) return;
     grandKm += tripKm;

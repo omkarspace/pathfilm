@@ -91,6 +91,32 @@ export function parseUploadedFile(
     const json = JSON.parse(text);
 
     if (Array.isArray(json.semanticSegments)) {
+      const pathPts: RawPoint[] = [];
+      const activitySpans: {
+        start: number;
+        end: number;
+        mode: string;
+        sc: { lat: number; lng: number } | null;
+        ec: { lat: number; lng: number } | null;
+        distKm: number;
+      }[] = [];
+      const homeVisits: { lat: number; lng: number }[] = [];
+
+      const haversineQuick = (
+        a: { lat: number; lng: number },
+        b: { lat: number; lng: number }
+      ) => {
+        const R = 6371;
+        const dLat = ((b.lat - a.lat) * Math.PI) / 180;
+        const dLng = ((b.lng - a.lng) * Math.PI) / 180;
+        const x =
+          Math.sin(dLat / 2) ** 2 +
+          Math.cos((a.lat * Math.PI) / 180) *
+            Math.cos((b.lat * Math.PI) / 180) *
+            Math.sin(dLng / 2) ** 2;
+        return 2 * R * Math.asin(Math.sqrt(x));
+      };
+
       for (const seg of json.semanticSegments) {
         if (!seg || seg.parking || seg.activity?.parking) {
           anomalies++;
@@ -98,33 +124,112 @@ export function parseUploadedFile(
         }
         const sTs = Date.parse(seg.startTime || '');
         const eTs = Date.parse(seg.endTime || '') || sTs;
+
         if (Array.isArray(seg.timelinePath)) {
           for (const pt of seg.timelinePath) {
             const c = parseCoordStr(pt.point);
             const ts = Date.parse(pt.time || '') || sTs;
             if (c && Number.isFinite(ts)) {
-              pts.push({ lat: c.lat, lng: c.lng, ts, mode: '' });
+              pathPts.push({ lat: c.lat, lng: c.lng, ts, mode: '' });
             }
           }
         }
+
         if (seg.visit?.topCandidate?.placeLocation) {
           const c = parseCoordStr(seg.visit.topCandidate.placeLocation.latLng);
-          if (c && Number.isFinite(sTs)) {
-            pts.push({
-              lat: c.lat,
-              lng: c.lng,
-              ts: sTs,
-              mode: 'STILL',
-              isHomeFlag: /HOME/i.test(seg.visit.topCandidate.semanticType || ''),
-            });
+          const isHome = /HOME/i.test(seg.visit.topCandidate.semanticType || '');
+          if (c && isHome) {
+            homeVisits.push(c);
           }
         }
-        if (seg.activity) {
-          const mode = seg.activity.topCandidate?.type || '';
+
+        if (seg.activity && Number.isFinite(sTs)) {
+          let mode = String(seg.activity.topCandidate?.type || '');
           const sc = parseCoordStr(seg.activity.start?.latLng);
           const ec = parseCoordStr(seg.activity.end?.latLng);
-          if (sc && Number.isFinite(sTs)) pts.push({ lat: sc.lat, lng: sc.lng, ts: sTs, mode });
-          if (ec && Number.isFinite(eTs)) pts.push({ lat: ec.lat, lng: ec.lng, ts: eTs, mode });
+          const rawDistKm =
+            typeof seg.activity.distanceMeters === 'number'
+              ? seg.activity.distanceMeters / 1000
+              : sc && ec
+                ? haversineQuick(sc, ec)
+                : 0;
+          const durH = Math.max(0.01, (eTs - sTs) / 3600000);
+          const speedKmh = rawDistKm / durH;
+
+          // Filter out false-positive Google FLYING labels (e.g. 12 km highway/train sprints)
+          if (/FLY/i.test(mode) && (rawDistKm < 150 || speedKmh < 260)) {
+            mode = 'IN_PASSENGER_VEHICLE';
+            anomalies++;
+          }
+
+          activitySpans.push({
+            start: sTs,
+            end: eTs,
+            mode,
+            sc,
+            ec,
+            distKm: rawDistKm,
+          });
+        }
+      }
+
+      if (pathPts.length > 0) {
+        // Use timelinePath as the single geometry source to prevent zig-zagging & duplicate km
+        pathPts.sort((a, b) => a.ts - b.ts);
+        activitySpans.sort((a, b) => a.start - b.start);
+
+        // Deduplicate near-identical timestamps & enrich each point's mode from overlapping activity
+        let aIdx = 0;
+        const deduped: RawPoint[] = [];
+        for (const pt of pathPts) {
+          const prev = deduped[deduped.length - 1];
+          if (prev && Math.abs(pt.ts - prev.ts) < 5000) continue;
+
+          while (
+            aIdx < activitySpans.length &&
+            activitySpans[aIdx].end + 60_000 < pt.ts
+          ) {
+            aIdx++;
+          }
+          const act = activitySpans[aIdx];
+          if (
+            act &&
+            pt.ts >= act.start - 60_000 &&
+            pt.ts <= act.end + 60_000 &&
+            act.mode
+          ) {
+            pt.mode = act.mode;
+          }
+
+          if (homeVisits.some((h) => haversineQuick(h, pt) < 0.8)) {
+            pt.isHomeFlag = true;
+          }
+
+          deduped.push(pt);
+        }
+
+        // Remove single-point out-and-back GPS glitch spikes (jump away & immediately back)
+        for (let i = 0; i < deduped.length; i++) {
+          if (i > 0 && i < deduped.length - 1) {
+            const prev = deduped[i - 1];
+            const cur = deduped[i];
+            const next = deduped[i + 1];
+            const dBack = haversineQuick(prev, next);
+            const dOut = haversineQuick(prev, cur);
+            const dRet = haversineQuick(cur, next);
+            const dtMin = (next.ts - prev.ts) / 60_000;
+            if (dOut > 5 && dRet > 5 && dBack < Math.min(dOut, dRet) * 0.35 && dtMin < 30) {
+              anomalies++;
+              continue;
+            }
+          }
+          pts.push(deduped[i]);
+        }
+      } else {
+        // Fallback when a file has no timelinePath entries at all
+        for (const act of activitySpans) {
+          if (act.sc) pts.push({ lat: act.sc.lat, lng: act.sc.lng, ts: act.start, mode: act.mode });
+          if (act.ec) pts.push({ lat: act.ec.lat, lng: act.ec.lng, ts: act.end, mode: act.mode });
         }
       }
     }
