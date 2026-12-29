@@ -318,6 +318,11 @@ export function buildTripsFromPoints(
       const speedKmh = d / dtH;
       const modeHint = b.mode || a.mode || '';
 
+      // Skip physically impossible teleport glitches (faster than commercial jets)
+      if (settings.outlierFilter && d >= 5 && speedKmh > 1100) {
+        continue;
+      }
+
       // Only classify as flight when physically supported by speed (never blind distance!)
       const isFlight =
         (/FLY/i.test(modeHint) && d >= 150 && speedKmh >= 260) ||
