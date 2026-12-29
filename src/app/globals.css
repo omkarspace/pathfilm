@@ -231,9 +231,24 @@ input[type="range"].ui-slider::-webkit-slider-thumb:hover {
   animation-delay: 90ms;
 }
 
+@keyframes lpRouteDraw {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.lp-route-draw {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+  animation: lpRouteDraw 1400ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-dialog-in,
-  .landing-enter {
+  .landing-enter,
+  .lp-route-draw {
     animation: none;
   }
 }

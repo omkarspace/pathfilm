@@ -41,293 +41,155 @@ const PREVIEW_STOPS: { x: number; y: number; name: string; km: number }[] = [
   { x: 0.74, y: 0.16, name: 'Hyderabad', km: 1790 },
 ];
 
-function LiveRoutePreview({ isDark }: { isDark: boolean }) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const { reducedMotion } = useStudio();
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = 360;
-    const h = 640;
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-    const drawFrame = (rawProgress: number) => {
-      const progress = Math.max(0, Math.min(1, Number.isFinite(rawProgress) ? rawProgress : 0));
-      // Cartographic backdrop matched to active theme
-      const bg = ctx.createLinearGradient(0, 0, w, h);
-      if (isDark) {
-        bg.addColorStop(0, '#0d121a');
-        bg.addColorStop(0.5, '#121926');
-        bg.addColorStop(1, '#090c12');
-      } else {
-        bg.addColorStop(0, '#f4f2ed');
-        bg.addColorStop(0.5, '#eaeef3');
-        bg.addColorStop(1, '#e1e6ee');
-      }
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, w, h);
-
-      // Subtle latitude / longitude grid
-      ctx.strokeStyle = isDark
-        ? 'rgba(255,255,255,0.04)'
-        : 'rgba(20,20,28,0.05)';
-      ctx.lineWidth = 1;
-      for (let gx = 45; gx < w; gx += 45) {
-        ctx.beginPath();
-        ctx.moveTo(gx, 0);
-        ctx.lineTo(gx, h);
-        ctx.stroke();
-      }
-      for (let gy = 56; gy < h; gy += 56) {
-        ctx.beginPath();
-        ctx.moveTo(0, gy);
-        ctx.lineTo(w, gy);
-        ctx.stroke();
-      }
-
-      // Faint topographic rings
-      ctx.strokeStyle = isDark
-        ? 'rgba(148,163,184,0.065)'
-        : 'rgba(71,85,105,0.075)';
-      ctx.lineWidth = 1.1;
-      const contours = [
-        { cx: w * 0.36, cy: h * 0.44, rx: 124, ry: 82 },
-        { cx: w * 0.36, cy: h * 0.44, rx: 82, ry: 52 },
-        { cx: w * 0.68, cy: h * 0.25, rx: 94, ry: 66 },
-        { cx: w * 0.68, cy: h * 0.25, rx: 56, ry: 38 },
-      ];
-      for (const c of contours) {
-        ctx.beginPath();
-        ctx.ellipse(c.cx, c.cy, c.rx, c.ry, -0.35, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-
-      const scaled = PREVIEW_STOPS.map((p) => ({ x: p.x * w, y: p.y * h }));
-      const totalSegs = scaled.length - 1;
-      const exactIdx = progress * totalSegs;
-      const fullIdx = Math.max(0, Math.min(totalSegs, Math.floor(exactIdx)));
-      const frac = Math.max(0, Math.min(1, exactIdx - fullIdx));
-
-      // Subtle planned base path
-      ctx.beginPath();
-      scaled.forEach((p, idx) => {
-        if (idx === 0) ctx.moveTo(p.x, p.y);
-        else ctx.lineTo(p.x, p.y);
-      });
-      ctx.strokeStyle = isDark
-        ? 'rgba(255,255,255,0.12)'
-        : 'rgba(17,24,39,0.11)';
-      ctx.lineWidth = 2;
-      ctx.lineJoin = 'round';
-      ctx.lineCap = 'round';
-      ctx.stroke();
-
-      // Active polyline following exact route waypoints
-      const head =
-        fullIdx >= totalSegs
-          ? scaled[totalSegs]
-          : {
-              x: scaled[fullIdx].x + (scaled[fullIdx + 1].x - scaled[fullIdx].x) * frac,
-              y: scaled[fullIdx].y + (scaled[fullIdx + 1].y - scaled[fullIdx].y) * frac,
-            };
-
-      const traceActive = () => {
-        ctx.beginPath();
-        ctx.moveTo(scaled[0].x, scaled[0].y);
-        for (let i = 1; i <= Math.min(fullIdx, totalSegs); i++) {
-          ctx.lineTo(scaled[i].x, scaled[i].y);
-        }
-        if (fullIdx < totalSegs) ctx.lineTo(head.x, head.y);
-      };
-
-      const lineGrad = ctx.createLinearGradient(0, h * 0.65, w, h * 0.14);
-      lineGrad.addColorStop(0, '#f97316');
-      lineGrad.addColorStop(0.55, '#ec4899');
-      lineGrad.addColorStop(1, '#38bdf8');
-
-      // Subtle dark casing + solid core
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.strokeStyle = isDark
-        ? 'rgba(0,0,0,0.48)'
-        : 'rgba(255,255,255,0.72)';
-      ctx.lineWidth = 6;
-      traceActive();
-      ctx.stroke();
-
-      ctx.strokeStyle = lineGrad;
-      ctx.lineWidth = 3.2;
-      traceActive();
-      ctx.stroke();
-
-      // Stops with feathered glow halos
-      PREVIEW_STOPS.forEach((stop, idx) => {
-        const threshold = idx / totalSegs;
-        const reached = progress >= threshold - 0.01;
-        const sx = stop.x * w;
-        const sy = stop.y * h;
-
-        if (reached) {
-          const rg = ctx.createRadialGradient(sx, sy, 1, sx, sy, 14);
-          rg.addColorStop(0, 'rgba(249,115,22,0.42)');
-          rg.addColorStop(1, 'rgba(249,115,22,0)');
-          ctx.fillStyle = rg;
-          ctx.beginPath();
-          ctx.arc(sx, sy, 14, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        ctx.beginPath();
-        ctx.arc(sx, sy, reached ? 3.8 : 2.6, 0, Math.PI * 2);
-        ctx.fillStyle = reached
-          ? '#f97316'
-          : isDark
-            ? 'rgba(255,255,255,0.28)'
-            : 'rgba(17,24,39,0.24)';
-        ctx.fill();
-
-        if (reached) {
-          ctx.strokeStyle = isDark ? '#0d121a' : '#ffffff';
-          ctx.lineWidth = 1.5;
-          ctx.stroke();
-        }
-
-        const isLeft = idx % 2 === 0;
-        ctx.font = reached
-          ? '600 11px Inter, system-ui, sans-serif'
-          : '500 10.5px Inter, system-ui, sans-serif';
-        ctx.fillStyle = reached
-          ? isDark
-            ? '#f8fafc'
-            : '#111827'
-          : isDark
-            ? 'rgba(248,250,252,0.42)'
-            : 'rgba(17,24,39,0.42)';
-        ctx.textAlign = isLeft ? 'left' : 'right';
-        ctx.fillText(stop.name, sx + (isLeft ? 10 : -10), sy + 4);
-      });
-
-      // Active moving dot
-      ctx.beginPath();
-      ctx.arc(head.x, head.y, 9, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(249,115,22,0.24)';
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(head.x, head.y, 4.8, 0, Math.PI * 2);
-      ctx.fillStyle = '#ffffff';
-      ctx.fill();
-      ctx.lineWidth = 2.2;
-      ctx.strokeStyle = '#f97316';
-      ctx.stroke();
-
-      // Strava-inspired borderless bottom poster scrim (matches real ending card!)
-      const scrimTop = h * 0.54;
-      const scrim = ctx.createLinearGradient(0, scrimTop, 0, h);
-      if (isDark) {
-        scrim.addColorStop(0, 'rgba(9,12,18,0)');
-        scrim.addColorStop(0.5, 'rgba(9,12,18,0.72)');
-        scrim.addColorStop(1, 'rgba(9,12,18,0.96)');
-      } else {
-        scrim.addColorStop(0, 'rgba(244,242,237,0)');
-        scrim.addColorStop(0.5, 'rgba(244,242,237,0.72)');
-        scrim.addColorStop(1, 'rgba(244,242,237,0.96)');
-      }
-      ctx.fillStyle = scrim;
-      ctx.fillRect(0, scrimTop, w, h - scrimTop);
-
-      const ink = isDark ? '#ffffff' : '#111827';
-      const inkMuted = isDark
-        ? 'rgba(255,255,255,0.58)'
-        : 'rgba(17,24,39,0.56)';
-      const rule = isDark ? 'rgba(255,255,255,0.16)' : 'rgba(17,24,39,0.16)';
-      const padX = 24;
-
-      // Multi-color signature bar
-      const segColors = ['#f97316', '#ec4899', '#38bdf8'];
-      segColors.forEach((c, idx) => {
-        ctx.fillStyle = c;
-        ctx.fillRect(padX + idx * 24, h - 166, 22, 3);
-      });
-
-      ctx.textAlign = 'left';
-      ctx.font = '600 10px "JetBrains Mono", ui-monospace, monospace';
-      ctx.fillStyle = isDark ? '#fb923c' : '#ea580c';
-      ctx.fillText('SAMPLE REEL · 9:16', padX, h - 148);
-
-      ctx.font = '700 24px Inter, system-ui, sans-serif';
-      ctx.fillStyle = ink;
-      ctx.fillText('South India', padX, h - 119);
-
-      ctx.fillStyle = rule;
-      ctx.fillRect(padX, h - 104, w - padX * 2, 1);
-
-      const maxKm = PREVIEW_STOPS[PREVIEW_STOPS.length - 1].km;
-      const currentKm = Math.round(progress * maxKm);
-      const stopsHit = Math.max(1, Math.min(PREVIEW_STOPS.length, Math.floor(exactIdx) + 1));
-
-      ctx.font = '800 30px Inter, system-ui, sans-serif';
-      ctx.fillStyle = ink;
-      ctx.fillText(currentKm.toLocaleString(), padX, h - 64);
-      const numW = ctx.measureText(currentKm.toLocaleString()).width;
-      ctx.font = '600 12px "JetBrains Mono", ui-monospace, monospace';
-      ctx.fillStyle = inkMuted;
-      ctx.fillText('KM', padX + numW + 5, h - 64);
-
-      ctx.font = '700 24px Inter, system-ui, sans-serif';
-      ctx.fillStyle = ink;
-      ctx.fillText(`${stopsHit}`, padX + 184, h - 64);
-
-      ctx.font = '600 9.5px "JetBrains Mono", ui-monospace, monospace';
-      ctx.fillStyle = inkMuted;
-      ctx.fillText('DISTANCE', padX, h - 46);
-      ctx.fillText('STOPS', padX + 184, h - 46);
-
-      // Subtle bottom progress line
-      ctx.fillStyle = rule;
-      ctx.fillRect(padX, h - 26, w - padX * 2, 2);
-      ctx.fillStyle = '#f97316';
-      ctx.fillRect(padX, h - 26, Math.max(4, (w - padX * 2) * progress), 2);
-    };
-
-    if (reducedMotion) {
-      drawFrame(0.86);
-      return;
-    }
-
-    let raf = 0;
-    let start: number | null = null;
-    const cycleMs = 7400;
-
-    // Render an immediate crisp frame before first rAF tick
-    drawFrame(0.32);
-
-    const tick = (now: number) => {
-      if (start === null) start = now;
-      const elapsed = Math.max(0, now - start) % cycleMs;
-      const raw = Math.max(0, Math.min(1, elapsed / (cycleMs * 0.78)));
-      const eased = 1 - Math.pow(1 - raw, 2.0);
-      drawFrame(eased);
-      raf = requestAnimationFrame(tick);
-    };
-
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [isDark, reducedMotion]);
+// Instant SSR vector route preview (0ms first paint, zero canvas hydration delay)
+function LiveRoutePreview() {
+  const pathPoints = PREVIEW_STOPS.map((p) => `${p.x * 360},${p.y * 640}`).join(
+    ' '
+  );
 
   return (
-    <div className="relative w-full max-w-[300px] sm:max-w-[320px] lg:max-w-[340px] aspect-[9/16] rounded-2xl overflow-hidden border border-border bg-card shadow-[0_24px_56px_-24px_rgba(15,23,42,0.28)] dark:shadow-[0_28px_68px_-20px_rgba(0,0,0,0.85)]">
-      <canvas
-        ref={canvasRef}
-        aria-label="Animated preview of a travel route recap video"
+    <div className="relative w-full max-w-[300px] sm:max-w-[320px] lg:max-w-[340px] aspect-[9/16] rounded-2xl overflow-hidden border border-border bg-gradient-to-br from-[#f4f2ed] via-[#eaeef3] to-[#e1e6ee] dark:from-[#0d121a] dark:via-[#121926] dark:to-[#090c12] shadow-[0_24px_56px_-24px_rgba(15,23,42,0.28)] dark:shadow-[0_28px_68px_-20px_rgba(0,0,0,0.85)]">
+      {/* Crisp vector map backdrop & route */}
+      <svg
+        viewBox="0 0 360 640"
         className="w-full h-full block"
-      />
+        role="img"
+        aria-label="Preview of an animated South India travel route reel"
+      >
+        <defs>
+          <linearGradient id="lp-route-grad" x1="0%" y1="100%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#f97316" />
+            <stop offset="55%" stopColor="#ec4899" />
+            <stop offset="100%" stopColor="#6366f1" />
+          </linearGradient>
+          <radialGradient id="lp-pin-glow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#f97316" stopOpacity="0.45" />
+            <stop offset="100%" stopColor="#f97316" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+
+        {/* Subtle latitude / longitude grid */}
+        <g className="stroke-zinc-900/[0.05] dark:stroke-white/[0.04]" strokeWidth="1">
+          {[45, 90, 135, 180, 225, 270, 315].map((x) => (
+            <line key={`v-${x}`} x1={x} y1="0" x2={x} y2="640" />
+          ))}
+          {[56, 112, 168, 224, 280, 336, 392, 448, 504, 560].map((y) => (
+            <line key={`h-${y}`} x1="0" y1={y} x2="360" y2={y} />
+          ))}
+        </g>
+
+        {/* Faint topographic rings */}
+        <g
+          fill="none"
+          className="stroke-slate-600/[0.08] dark:stroke-slate-400/[0.07]"
+          strokeWidth="1.1"
+        >
+          <ellipse cx="130" cy="282" rx="124" ry="82" transform="rotate(-20 130 282)" />
+          <ellipse cx="130" cy="282" rx="82" ry="52" transform="rotate(-20 130 282)" />
+          <ellipse cx="245" cy="160" rx="94" ry="66" transform="rotate(-20 245 160)" />
+          <ellipse cx="245" cy="160" rx="56" ry="38" transform="rotate(-20 245 160)" />
+        </g>
+
+        {/* Faint base route */}
+        <polyline
+          points={pathPoints}
+          fill="none"
+          className="stroke-zinc-900/10 dark:stroke-white/12"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+
+        {/* Crisp gradient route line */}
+        <polyline
+          points={pathPoints}
+          fill="none"
+          stroke="url(#lp-route-grad)"
+          strokeWidth="3.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          pathLength="100"
+          className="lp-route-draw"
+        />
+
+        {/* City pins & cleanly spaced labels */}
+        {PREVIEW_STOPS.map((stop, idx) => {
+          const sx = stop.x * 360;
+          const sy = stop.y * 640;
+          const isLeft = idx % 2 === 0;
+          const isLast = idx === PREVIEW_STOPS.length - 1;
+          return (
+            <g key={stop.name}>
+              <circle cx={sx} cy={sy} r={isLast ? 18 : 14} fill="url(#lp-pin-glow)" />
+              <circle
+                cx={sx}
+                cy={sy}
+                r={isLast ? 5.2 : 3.8}
+                fill={isLast ? '#ffffff' : '#f97316'}
+                stroke={isLast ? '#f97316' : undefined}
+                strokeWidth={isLast ? 2.4 : 0}
+                className={!isLast ? 'stroke-[#f4f2ed] dark:stroke-[#0d121a]' : undefined}
+              />
+              <text
+                x={sx + (isLeft ? 12 : -14)}
+                y={sy + 4}
+                textAnchor={isLeft ? 'start' : 'end'}
+                className="fill-zinc-900 dark:fill-slate-100 text-[11px] font-semibold"
+                style={{ fontFamily: 'Inter, system-ui, sans-serif' }}
+              >
+                {stop.name}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+
+      {/* Instant HTML Strava-inspired borderless bottom poster overlay */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[44%] bg-gradient-to-t from-[#f4f2ed] via-[#f4f2ed]/85 to-transparent dark:from-[#090c12] dark:via-[#090c12]/85 flex flex-col justify-end px-6 pb-6">
+        <div className="flex gap-0.5 mb-2.5">
+          <span className="h-[3px] w-6 bg-[#f97316]" />
+          <span className="h-[3px] w-6 bg-[#ec4899]" />
+          <span className="h-[3px] w-6 bg-[#38bdf8]" />
+        </div>
+
+        <div className="font-mono text-[10px] font-semibold tracking-[0.06em] text-[#ea580c] dark:text-[#fb923c]">
+          SAMPLE REEL · 9:16
+        </div>
+        <div className="text-[24px] font-bold tracking-[-0.03em] text-zinc-950 dark:text-white leading-tight mt-0.5">
+          South India
+        </div>
+
+        <div className="h-px w-full bg-zinc-950/15 dark:bg-white/15 my-3" />
+
+        <div className="grid grid-cols-[1.4fr_1fr] items-end gap-4">
+          <div>
+            <div className="flex items-baseline gap-1.5 leading-none">
+              <span className="text-[28px] font-extrabold tracking-[-0.03em] tabular-nums text-zinc-950 dark:text-white">
+                1,790
+              </span>
+              <span className="font-mono text-[11px] font-semibold text-zinc-500 dark:text-white/55">
+                KM
+              </span>
+            </div>
+            <div className="font-mono text-[9.5px] font-semibold tracking-[0.06em] text-zinc-500 dark:text-white/55 mt-1">
+              DISTANCE
+            </div>
+          </div>
+
+          <div>
+            <div className="text-[24px] font-bold tracking-[-0.02em] leading-none tabular-nums text-zinc-950 dark:text-white">
+              6
+            </div>
+            <div className="font-mono text-[9.5px] font-semibold tracking-[0.06em] text-zinc-500 dark:text-white/55 mt-1">
+              STOPS
+            </div>
+          </div>
+        </div>
+
+        <div className="h-[2px] w-full bg-zinc-950/12 dark:bg-white/15 mt-4 overflow-hidden rounded-full">
+          <div className="h-full w-full bg-[#f97316]" />
+        </div>
+      </div>
     </div>
   );
 }
@@ -717,7 +579,7 @@ export default function LandingPage() {
             aria-label="Open South India sample in studio"
             className="group text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-2xl cursor-pointer"
           >
-            <LiveRoutePreview isDark={isDark} />
+            <LiveRoutePreview />
           </button>
           <div className="w-full max-w-[300px] sm:max-w-[320px] lg:max-w-[340px] flex items-center justify-between px-1 text-[12px]">
             <span className="font-mono text-muted-foreground">
