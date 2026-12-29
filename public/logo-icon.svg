@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="pf-route" x1="19" y1="40" x2="45" y2="24" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FB923C" />
+      <stop offset="100%" stop-color="#FF5A36" />
+    </linearGradient>
+  </defs>
+
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="#0B0D12" />
+  <rect x="2.5" y="2.5" width="59" height="59" rx="14.5" stroke="#FFFFFF" stroke-opacity="0.12" />
+
+  <g fill="#F8FAFC" fill-opacity="0.38">
+    <rect x="14" y="9" width="6" height="3" rx="1.5" />
+    <rect x="24" y="9" width="6" height="3" rx="1.5" />
+    <rect x="34" y="9" width="6" height="3" rx="1.5" />
+    <rect x="44" y="9" width="6" height="3" rx="1.5" />
+  </g>
+
+  <g fill="#F8FAFC" fill-opacity="0.38">
+    <rect x="14" y="52" width="6" height="3" rx="1.5" />
+    <rect x="24" y="52" width="6" height="3" rx="1.5" />
+    <rect x="34" y="52" width="6" height="3" rx="1.5" />
+    <rect x="44" y="52" width="6" height="3" rx="1.5" />
+  </g>
+
+  <rect x="11" y="16" width="42" height="32" rx="4.5" stroke="#F8FAFC" stroke-width="2.75" />
+
+  <path d="M 19 40 Q 28 21 45 24" stroke="#F8FAFC" stroke-opacity="0.28" stroke-width="1.5" stroke-dasharray="2.2 2.6" stroke-linecap="round" />
+
+  <path d="M 19 40 C 32 40 32 24 45 24" stroke="url(#pf-route)" stroke-width="3.25" stroke-linecap="round" />
+
+  <circle cx="19" cy="40" r="2.75" fill="#0B0D12" stroke="#FB923C" stroke-width="2.25" />
+
+  <circle cx="45" cy="24" r="6" fill="#FF5A36" fill-opacity="0.24" />
+  <circle cx="45" cy="24" r="3.25" fill="#FF5A36" />
+</svg>
