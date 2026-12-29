@@ -271,12 +271,18 @@ export function buildTripsFromPoints(
       const prev = cur[cur.length - 1];
       const dtH = (pt.ts - prev.ts) / 3600000;
       const nearHome = haversineKm(home.lat, home.lng, pt.lat, pt.lng) < 22;
+      if (dtH > 36) {
+        // Long recording gap: end previous trip cleanly without connecting a fake straight line
+        if (cur.length > 1) rawGroups.push(cur);
+        cur = [pt];
+        continue;
+      }
       if (
-        dtH > 36 ||
-        (nearHome &&
-          cur.length > 2 &&
-          haversineKm(home.lat, home.lng, prev.lat, prev.lng) > 35)
+        nearHome &&
+        cur.length > 2 &&
+        haversineKm(home.lat, home.lng, prev.lat, prev.lng) > 35
       ) {
+        // Genuine return home within the active trip window
         cur.push(pt);
         rawGroups.push(cur);
         cur = [];
