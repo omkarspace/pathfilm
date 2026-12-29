@@ -8,6 +8,8 @@ import {
 import { tileManager } from '@/lib/tileManager';
 import type { ExportProgress } from '@/types/studio';
 
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
 export async function runVideoExport(
   canvas: HTMLCanvasElement,
   data: RenderContextData,
@@ -28,26 +30,38 @@ export async function runVideoExport(
   const fps = parseInt(data.settings.quality.split('-')[1], 10) || 30;
   const prov = MAP_PROVIDERS[data.settings.mapStyle] || MAP_PROVIDERS.satellite;
 
+  // Throttle React progress callbacks to avoid expensive re-renders every frame
+  let lastProgressAt = 0;
+  const emitProgress = (p: ExportProgress, force = false) => {
+    const now = performance.now();
+    if (!force && now - lastProgressAt < 160) return;
+    lastProgressAt = now;
+    onProgress(p);
+  };
+
   // PHASE 1: Tile Pre-warm
-  onProgress({
-    phase: 'prewarm',
-    percent: 0,
-    status: 'Preparing map tiles...',
-    eta: '',
-    meta: '',
-    ffmpegCmd: '',
-    isWebm: false,
-  });
+  emitProgress(
+    {
+      phase: 'prewarm',
+      percent: 0,
+      status: 'Preparing map tiles...',
+      eta: '',
+      meta: '',
+      ffmpegCmd: '',
+      isWebm: false,
+    },
+    true
+  );
 
   if (prov.url) {
     const urls = new Set<string>();
     const preCam = { ...getTargetCamera(0, data, canvas.width, canvas.height) };
 
-    for (let t = 0; t <= data.totalDuration; t += 0.75) {
+    for (let t = 0; t <= data.totalDuration; t += 0.9) {
       stepCamera(
         preCam,
         getTargetCamera(t, data, canvas.width, canvas.height),
-        0.75,
+        0.9,
         data.settings,
         data.reducedMotion
       );
@@ -81,15 +95,18 @@ export async function runVideoExport(
         tileManager.requestTile(u).promise.then(() => {
           done++;
           const pct = Math.round((done / Math.max(1, arr.length)) * 100);
-          onProgress({
-            phase: 'prewarm',
-            percent: pct,
-            status: `Loaded ${done} / ${arr.length} map tiles`,
-            eta: '',
-            meta: '',
-            ffmpegCmd: '',
-            isWebm: false,
-          });
+          emitProgress(
+            {
+              phase: 'prewarm',
+              percent: pct,
+              status: `Loaded ${done} / ${arr.length} map tiles`,
+              eta: '',
+              meta: '',
+              ffmpegCmd: '',
+              isWebm: false,
+            },
+            done === arr.length
+          );
         })
       )
     );
@@ -97,7 +114,7 @@ export async function runVideoExport(
 
   if (shouldCancel()) throw new Error('CANCELLED');
 
-  // PHASE 2: Silent Video Capture
+  // PHASE 2: Fast deadline-paced video capture
   const totalFrames = Math.ceil(data.totalDuration * fps);
   const candidates = [
     { mime: 'video/mp4;codecs=avc1.42E01E', ext: 'mp4' },
@@ -111,8 +128,15 @@ export async function runVideoExport(
       ext: 'webm',
     };
 
-  const stream = canvas.captureStream(fps);
-  const rec = new MediaRecorder(stream, {
+  // Manual frame pushing when supported prevents duplicate encodes & drops
+  const stream = canvas.captureStream(0);
+  const videoTrack = stream.getVideoTracks()[0] as MediaStreamTrack & {
+    requestFrame?: () => void;
+  };
+  const canRequestFrame = typeof videoTrack?.requestFrame === 'function';
+  const activeStream = canRequestFrame ? stream : canvas.captureStream(fps);
+
+  const rec = new MediaRecorder(activeStream, {
     mimeType: chosen.mime || undefined,
     videoBitsPerSecond: data.settings.bitrateMbps * 1_000_000,
   });
@@ -125,8 +149,9 @@ export async function runVideoExport(
     rec.onstop = () => resolve();
   });
 
-  rec.start();
+  rec.start(250);
 
+  const frameMs = 1000 / fps;
   const t0 = performance.now();
   const expCam = { ...getTargetCamera(0, data, canvas.width, canvas.height) };
 
@@ -135,6 +160,7 @@ export async function runVideoExport(
       rec.stop();
       throw new Error('CANCELLED');
     }
+
     const t = f / fps;
     stepCamera(
       expCam,
@@ -145,32 +171,50 @@ export async function runVideoExport(
     );
     renderStudioFrame(ctx, canvas.width, canvas.height, t, expCam, data);
 
+    if (canRequestFrame) {
+      videoTrack.requestFrame?.();
+    }
+
+    const elapsedMs = performance.now() - t0;
+    const elapsedSec = elapsedMs / 1000;
     const pct = Math.round((f / totalFrames) * 100);
-    const elapsed = (performance.now() - t0) / 1000;
     const eta =
-      f > 5 ? Math.max(0, Math.round((elapsed / f) * (totalFrames - f))) : 0;
+      f > 8
+        ? Math.max(0, Math.round((elapsedSec / f) * (totalFrames - f)))
+        : Math.max(1, Math.round(data.totalDuration));
 
-    onProgress({
-      phase: 'recording',
-      percent: pct,
-      status: `Frame ${f} / ${totalFrames}`,
-      eta: eta ? `About ${eta}s left` : '',
-      meta: '',
-      ffmpegCmd: '',
-      isWebm: chosen.ext === 'webm',
-    });
+    emitProgress(
+      {
+        phase: 'recording',
+        percent: pct,
+        status: `Frame ${f} / ${totalFrames}`,
+        eta: eta ? `About ${eta}s left` : '',
+        meta: '',
+        ffmpegCmd: '',
+        isWebm: chosen.ext === 'webm',
+      },
+      f === 0 || f === totalFrames
+    );
 
-    await new Promise((r) => setTimeout(r, 1000 / fps));
+    // Compensate for render duration instead of stacking an extra full frame delay
+    const targetMs = (f + 1) * frameMs;
+    const waitMs = targetMs - (performance.now() - t0);
+    if (waitMs > 1.5) {
+      await sleep(waitMs);
+    } else if (f % 4 === 0) {
+      // Yield briefly to keep Cancel button & UI responsive without adding latency
+      await sleep(0);
+    }
   }
 
   rec.stop();
   await stoppedPromise;
 
-  const slug = (data.settings.title || 'travel-recap')
+  const slug = (data.settings.title || 'pathfilm-recap')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
-  const fname = `${slug || 'travel-recap'}.${chosen.ext}`;
+  const fname = `${slug || 'pathfilm-recap'}.${chosen.ext}`;
   const blob = new Blob(chunks, { type: chosen.mime || 'video/webm' });
 
   const url = URL.createObjectURL(blob);
@@ -182,16 +226,19 @@ export async function runVideoExport(
 
   const ffmpegCmd =
     chosen.ext === 'webm'
-      ? `ffmpeg -i ${fname} -c:v libx264 -pix_fmt yuv420p -r ${fps} -crf 18 -movflags +faststart ${slug || 'travel-recap'}.mp4`
+      ? `ffmpeg -i ${fname} -c:v libx264 -pix_fmt yuv420p -r ${fps} -crf 18 -movflags +faststart ${slug || 'pathfilm-recap'}.mp4`
       : '';
 
-  onProgress({
-    phase: 'done',
-    percent: 100,
-    status: 'Video downloaded!',
-    eta: '',
-    meta: `${chosen.ext.toUpperCase()} · ${(blob.size / 1048576).toFixed(1)} MB`,
-    ffmpegCmd,
-    isWebm: chosen.ext === 'webm',
-  });
+  emitProgress(
+    {
+      phase: 'done',
+      percent: 100,
+      status: 'Video downloaded!',
+      eta: '',
+      meta: `${chosen.ext.toUpperCase()} · ${(blob.size / 1048576).toFixed(1)} MB`,
+      ffmpegCmd,
+      isWebm: chosen.ext === 'webm',
+    },
+    true
+  );
 }
